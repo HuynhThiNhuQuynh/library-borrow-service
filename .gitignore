@@ -1,0 +1,15 @@
+# Bỏ qua các thư mục build/biên dịch của Java Maven
+target/
+backend/target/
+.mvn/
+backend/.mvn/
+
+# Bỏ qua các file cấu hình IDE (VS Code, IntelliJ)
+.idea/
+*.iml
+.vscode/
+
+# Bỏ qua các file môi trường & log
+.env
+backend/.env
+*.log

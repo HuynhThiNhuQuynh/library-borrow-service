@@ -1,0 +1,10 @@
+server:
+  port: 5003
+
+spring:
+  application:
+    name: borrow-service
+
+# Cấu hình chuỗi Key mã hóa Token chung của cả nhóm
+jwt:
+  secret: Chuoi_Key_Bao_Mat_Dung_Chung_Cho_Ca_Nhom_123456
