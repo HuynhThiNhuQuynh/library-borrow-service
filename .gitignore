@@ -1,15 +1,46 @@
-# Bỏ qua các thư mục build/biên dịch của Java Maven
+# ==========================================
+# MAVEN BUILD OUTPUT
+# ==========================================
 target/
-backend/target/
-.mvn/
-backend/.mvn/
+*.class
 
-# Bỏ qua các file cấu hình IDE (VS Code, IntelliJ)
+# ==========================================
+# IDE CONFIGURATION
+# ==========================================
 .idea/
-*.iml
 .vscode/
+*.iml
+.classpath
+.project
+.settings/
 
-# Bỏ qua các file môi trường & log
+# ==========================================
+# ENVIRONMENT AND SECURITY
+# ==========================================
 .env
-backend/.env
+.env.*
+!.env.example
+
+application-local.yml
+application-local.properties
+application-local.yaml
+
+# ==========================================
+# LOG FILES
+# ==========================================
 *.log
+logs/
+
+# ==========================================
+# OPERATING SYSTEM FILES
+# ==========================================
+.DS_Store
+Thumbs.db
+
+# ==========================================
+# MAVEN WRAPPER
+# ==========================================
+# Keep Maven Wrapper configuration
+!backend/.mvn/
+!backend/.mvn/wrapper/
+!backend/.mvn/wrapper/maven-wrapper.properties

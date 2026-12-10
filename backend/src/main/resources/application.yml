@@ -1,10 +1,70 @@
+# ======================================================
+# CẤU HÌNH BORROW & RETURN SERVICE - LIBHUB
+# ======================================================
+
 server:
+  # Cổng hoạt động của Borrow Service
   port: 5003
 
 spring:
   application:
     name: borrow-service
 
-# Cấu hình chuỗi Key mã hóa Token chung của cả nhóm
+  # ----------------------------------------------------
+  # CẤU HÌNH KẾT NỐI POSTGRESQL
+  # ----------------------------------------------------
+  datasource:
+    url: jdbc:postgresql://localhost:5432/borrowdb
+    username: ${DB_USERNAME:postgres}
+    password: ${DB_PASSWORD}
+    driver-class-name: org.postgresql.Driver
+
+  # ----------------------------------------------------
+  # CẤU HÌNH JPA VÀ HIBERNATE
+  # ----------------------------------------------------
+  jpa:
+    hibernate:
+      # Chỉ kiểm tra sự tương thích giữa Entity và CSDL
+      # Không tự động thay đổi cấu trúc BorrowDB
+      ddl-auto: validate
+
+      naming:
+        physical-strategy: org.hibernate.boot.model.naming.PhysicalNamingStrategyStandardImpl
+
+    show-sql: true
+
+    properties:
+      hibernate:
+        format_sql: true
+
+        # Giữ nguyên tên bảng và cột PascalCase
+        globally_quoted_identifiers: true
+
+    open-in-view: false
+
+# ======================================================
+# CẤU HÌNH XÁC THỰC JWT
+# ======================================================
 jwt:
-  secret: Chuoi_Key_Bao_Mat_Dung_Chung_Cho_Ca_Nhom_123456
+  # Khóa xác thực chữ ký JWT dùng chung với User Service
+  secret: ${JWT_SECRET}
+
+  # Dịch vụ được phép cấp phát JWT
+  issuer: libhub-user-service
+
+  # Đối tượng được phép sử dụng JWT
+  audience: libhub-api
+
+# ======================================================
+# CẤU HÌNH XÁC THỰC LIÊN SERVICE
+# ======================================================
+internal-security:
+
+  # Khóa xác thực các Request đến từ User Service
+  user-service-key: ${INTERNAL_USER_SERVICE_KEY}
+
+  # Khóa xác thực các Request đến từ Book Service
+  book-service-key: ${INTERNAL_BOOK_SERVICE_KEY}
+
+  # Khóa xác thực các Request đến từ Admin Service
+  admin-service-key: ${INTERNAL_ADMIN_SERVICE_KEY}
