@@ -68,3 +68,48 @@ internal-security:
 
   # Khóa xác thực các Request đến từ Admin Service
   admin-service-key: ${INTERNAL_ADMIN_SERVICE_KEY}
+
+# ======================================================
+# CẤU HÌNH GIAO TIẾP VỚI CÁC SERVICE BÊN NGOÀI
+# ======================================================
+
+external-services:
+
+  # Thời gian tối đa chờ thiết lập kết nối HTTP.
+  connect-timeout: 3s
+
+  # Thời gian tối đa chờ phản hồi từ Service.
+  read-timeout: 3s
+
+  # ----------------------------------------------------
+  # USER & WALLET SERVICE
+  # ----------------------------------------------------
+  user:
+
+    # Địa chỉ gốc của User Service.
+    base-url: ${USER_SERVICE_URL:http://127.0.0.1:15001}
+
+    # Khóa Borrow Service sử dụng khi gọi User Service.
+    api-key: ${BORROW_TO_USER_API_KEY:}
+
+  # ----------------------------------------------------
+  # BOOK & E-READING SERVICE
+  # ----------------------------------------------------
+  book:
+
+    # Địa chỉ gốc của Book Service.
+    base-url: ${BOOK_SERVICE_URL:http://127.0.0.1:15002}
+
+    # Khóa Borrow Service sử dụng khi gọi Book Service.
+    api-key: ${BORROW_TO_BOOK_API_KEY:}
+
+  # ----------------------------------------------------
+  # SYSTEM ADMIN SERVICE
+  # ----------------------------------------------------
+  admin:
+
+    # Địa chỉ gốc của Admin Service.
+    base-url: ${ADMIN_SERVICE_URL:http://127.0.0.1:15004}
+
+    # Khóa Borrow Service sử dụng khi gọi Admin Service.
+    api-key: ${BORROW_TO_ADMIN_API_KEY:}

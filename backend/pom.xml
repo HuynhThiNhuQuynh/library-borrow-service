@@ -128,6 +128,17 @@
             <scope>test</scope>
         </dependency>
 
+        <!--
+            REST Client:
+            Cung cấp cấu hình tự động cho RestClient.Builder.
+            Sử dụng để Borrow Service giao tiếp với User Service,
+            Book Service và Admin Service thông qua REST API.
+        -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-restclient</artifactId>
+        </dependency>
+
     </dependencies>
 
     
