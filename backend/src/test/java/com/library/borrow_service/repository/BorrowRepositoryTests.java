@@ -45,7 +45,7 @@ import static org.junit.jupiter.api.Assertions.*;
 // Mỗi bài test chạy trong một transaction riêng.
 // Spring Test tự động rollback transaction sau khi test kết thúc.
 @Transactional
-class BorrowRepositoryTests {
+class BorrowRepositoryTests extends com.library.borrow_service.security.JwtTestSupport {
 
     // Repository quản lý dữ liệu phiếu mượn
     @Autowired

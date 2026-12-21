@@ -96,14 +96,18 @@ class GlobalExceptionHandlerTests {
                 .andExpect(status().isNotFound())
 
                 // Kiểm tra mã lỗi trong JSON.
-                .andExpect(jsonPath("$.error")
+                .andExpect(jsonPath("$.messageCode")
                         .value("BORROW_TICKET_NOT_FOUND"))
 
                 // Kiểm tra trường message tồn tại.
                 .andExpect(jsonPath("$.message").exists())
 
                 // Lỗi nghiệp vụ không cần details.
-                .andExpect(jsonPath("$.details").doesNotExist());
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.data").hasJsonPath())
+                .andExpect(jsonPath("$.data")
+                        .value(org.hamcrest.Matchers.nullValue()))
+                .andExpect(jsonPath("$.details").doesNotHaveJsonPath());
     }
 
     // =====================================================
@@ -116,7 +120,7 @@ class GlobalExceptionHandlerTests {
 
         mockMvc.perform(get("/test/insufficient-deposit"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error")
+                .andExpect(jsonPath("$.messageCode")
                         .value("INSUFFICIENT_DEPOSIT_BALANCE"))
                 .andExpect(jsonPath("$.message")
                         .value("Vui lòng nạp thêm 250.000đ"));
@@ -132,7 +136,7 @@ class GlobalExceptionHandlerTests {
 
         mockMvc.perform(get("/test/overdue"))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.error")
+                .andExpect(jsonPath("$.messageCode")
                         .value("OVERDUE_BORROW_EXISTS"));
     }
 
@@ -146,7 +150,7 @@ class GlobalExceptionHandlerTests {
 
         mockMvc.perform(get("/test/unavailable"))
                 .andExpect(status().isServiceUnavailable())
-                .andExpect(jsonPath("$.error")
+                .andExpect(jsonPath("$.messageCode")
                         .value("SERVICE_UNAVAILABLE"));
     }
 
@@ -176,17 +180,18 @@ class GlobalExceptionHandlerTests {
                         .content(requestBody))
 
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error")
+                .andExpect(jsonPath("$.messageCode")
                         .value("VALIDATION_ERROR"))
 
-                // Kiểm tra lỗi của trường borrowDays.
-                .andExpect(jsonPath("$.details.borrowDays")
-                        .exists())
+                .andExpect(jsonPath("$.success").value(false))
 
-                // Kiểm tra lỗi trong danh sách items.
                 .andExpect(jsonPath(
-                        "$.details['items[0].quantity']"
-                ).exists());
+                        "$.data.errors[?(@.field == 'borrowDays' && @.code == 'POSITIVE')]"
+                ).isNotEmpty())
+
+                .andExpect(jsonPath(
+                        "$.data.errors[?(@.field == 'items[0].quantity' && @.code == 'POSITIVE')]"
+                ).isNotEmpty());
     }
 
     // =====================================================
@@ -205,7 +210,7 @@ class GlobalExceptionHandlerTests {
                         .content(invalidJson))
 
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error")
+                .andExpect(jsonPath("$.messageCode")
                         .value("INVALID_REQUEST"));
     }
 
@@ -221,7 +226,7 @@ class GlobalExceptionHandlerTests {
         // nhưng Request truyền chuỗi abc.
         mockMvc.perform(get("/test/tickets/abc"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error")
+                .andExpect(jsonPath("$.messageCode")
                         .value("INVALID_REQUEST"));
     }
 
@@ -235,7 +240,7 @@ class GlobalExceptionHandlerTests {
 
         mockMvc.perform(get("/test/database-conflict"))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.error")
+                .andExpect(jsonPath("$.messageCode")
                         .value("DATA_CONFLICT"))
 
                 // Đảm bảo không trả thông báo SQL gốc.
@@ -253,7 +258,7 @@ class GlobalExceptionHandlerTests {
 
         mockMvc.perform(get("/test/internal-error"))
                 .andExpect(status().isInternalServerError())
-                .andExpect(jsonPath("$.error")
+                .andExpect(jsonPath("$.messageCode")
                         .value("INTERNAL_SERVER_ERROR"))
 
                 // Không tiết lộ nội dung ngoại lệ kỹ thuật.
@@ -274,7 +279,7 @@ class GlobalExceptionHandlerTests {
         // Endpoint chỉ hỗ trợ GET nhưng gửi DELETE.
         mockMvc.perform(delete("/test/not-found"))
                 .andExpect(status().isMethodNotAllowed())
-                .andExpect(jsonPath("$.error")
+                .andExpect(jsonPath("$.messageCode")
                         .value("METHOD_NOT_ALLOWED"));
     }
 

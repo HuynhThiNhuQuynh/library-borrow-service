@@ -1,0 +1,219 @@
+{
+  "info": {
+    "name": "LibHub – Borrow Fine APIs (Đợt 4)",
+    "description": "Chỉ gọi GET, không sửa DB. Đặt adminToBorrowKey trên máy test; không commit hoặc export key thật. settledTicketId phải là phiếu READY/RETURNED đã quyết toán.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "borrowBaseUrl",
+      "value": "http://localhost:5003"
+    },
+    {
+      "key": "adminToBorrowKey",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "settledTicketId",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Danh sách tiền phạt",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "X-Internal-Api-Key",
+            "value": "{{adminToBorrowKey}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{borrowBaseUrl}}/api/v1/internal/borrows/fines?page=1&limit=20",
+          "host": [
+            "{{borrowBaseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "internal",
+            "borrows",
+            "fines"
+          ],
+          "query": [
+            {
+              "key": "page",
+              "value": "1"
+            },
+            {
+              "key": "limit",
+              "value": "20"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200 và đúng hợp đồng API', () => {",
+              "  pm.response.to.have.status(200);",
+              "  const body = pm.response.json();",
+              "  pm.expect(body.success).to.eql(true);",
+              "  pm.expect(body.messageCode).to.eql('BORROW_FINE_LIST_SUCCESS');",
+              "  pm.expect(body.data).to.be.an('object');",
+              "  pm.expect(body.data.items).to.be.an('array');",
+              "  pm.expect(body.data.page).to.eql(1);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Thống kê theo tháng",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "X-Internal-Api-Key",
+            "value": "{{adminToBorrowKey}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{borrowBaseUrl}}/api/v1/internal/stats/fines?from=2026-12-01&to=2026-12-31&granularity=MONTH",
+          "host": [
+            "{{borrowBaseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "internal",
+            "stats",
+            "fines"
+          ],
+          "query": [
+            {
+              "key": "from",
+              "value": "2026-12-01"
+            },
+            {
+              "key": "to",
+              "value": "2026-12-31"
+            },
+            {
+              "key": "granularity",
+              "value": "MONTH"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200 và đúng hợp đồng API', () => {",
+              "  pm.response.to.have.status(200);",
+              "  const body = pm.response.json();",
+              "  pm.expect(body.success).to.eql(true);",
+              "  pm.expect(body.messageCode).to.eql('BORROW_FINE_STATS_SUCCESS');",
+              "  pm.expect(body.data).to.be.an('object');",
+              "  pm.expect(body.data.summary.totalFineAmount).to.be.a('number');",
+              "  pm.expect(body.data.breakdown).to.be.an('array');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Chi tiết phạt — dùng ID phiếu READY/RETURNED",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "X-Internal-Api-Key",
+            "value": "{{adminToBorrowKey}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{borrowBaseUrl}}/api/v1/internal/borrows/{{settledTicketId}}/fine",
+          "host": [
+            "{{borrowBaseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "internal",
+            "borrows",
+            "{{settledTicketId}}",
+            "fine"
+          ],
+          "query": []
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200 và đúng hợp đồng API', () => {",
+              "  pm.response.to.have.status(200);",
+              "  const body = pm.response.json();",
+              "  pm.expect(body.success).to.eql(true);",
+              "  pm.expect(body.messageCode).to.eql('BORROW_FINE_GET_SUCCESS');",
+              "  pm.expect(body.data).to.be.an('object');",
+              "  pm.expect(body.data.fineStatus).to.be.oneOf(['NONE','UNPAID','PARTIAL','PAID']);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Từ chối request thiếu Internal API Key",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [],
+        "url": "{{borrowBaseUrl}}/api/v1/internal/borrows/fines"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 401', () => {",
+              "  pm.response.to.have.status(401);",
+              "  pm.expect(pm.response.json().messageCode).to.eql('UNAUTHORIZED');",
+              "});"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

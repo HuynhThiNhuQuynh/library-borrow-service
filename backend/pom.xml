@@ -139,6 +139,17 @@
             <artifactId>spring-boot-starter-restclient</artifactId>
         </dependency>
 
+        <!--
+            REST Client Testing:
+            Hỗ trợ giả lập HTTP Server để kiểm thử
+            giao tiếp giữa Borrow Service và các Service khác.
+        -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-restclient-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+
     </dependencies>
 
     

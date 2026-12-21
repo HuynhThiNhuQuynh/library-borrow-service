@@ -48,7 +48,6 @@ public class InternalApiKeyService {
      * @param userServiceKey Khóa của User Service.
      * @param bookServiceKey Khóa của Book Service.
      * @param adminServiceKey Khóa của Admin Service.
-     * @param jwtSecret Khóa JWT dùng để kiểm tra trùng lặp.
      */
     public InternalApiKeyService(
 
@@ -59,20 +58,21 @@ public class InternalApiKeyService {
             String bookServiceKey,
 
             @Value("${internal-security.admin-service-key}")
-            String adminServiceKey,
-
-            @Value("${jwt.secret}")
-            String jwtSecret
+            String adminServiceKey
 
     ) {
 
+        // User/Book chưa có chiều gọi tới Borrow có thể để trống, không cấp quyền.
+        userServiceKey = userServiceKey == null ? "" : userServiceKey;
+        bookServiceKey = bookServiceKey == null ? "" : bookServiceKey;
+
         // Kiểm tra từng khóa trước khi sử dụng.
-        validateKey(userServiceKey, "User Service");
-        validateKey(bookServiceKey, "Book Service");
+        if (!userServiceKey.isBlank()) validateKey(userServiceKey, "User Service");
+        if (!bookServiceKey.isBlank()) validateKey(bookServiceKey, "Book Service");
         validateKey(adminServiceKey, "Admin Service");
 
         // Không cho phép nhiều Service dùng chung một khóa.
-        if (userServiceKey.equals(bookServiceKey)
+        if ((!userServiceKey.isBlank() && userServiceKey.equals(bookServiceKey))
                 || userServiceKey.equals(adminServiceKey)
                 || bookServiceKey.equals(adminServiceKey)) {
 
@@ -81,27 +81,17 @@ public class InternalApiKeyService {
             );
         }
 
-        // Không cho phép dùng JWT Secret làm API Key.
-        if (userServiceKey.equals(jwtSecret)
-                || bookServiceKey.equals(jwtSecret)
-                || adminServiceKey.equals(jwtSecret)) {
-
-            throw new IllegalStateException(
-                    "Internal API Keys must not match JWT Secret"
-            );
-        }
-
         // EnumMap phù hợp với dữ liệu có khóa là Enum.
         Map<InternalService, byte[]> keys =
                 new EnumMap<>(InternalService.class);
 
         // Lưu khóa dưới dạng mảng byte để so sánh.
-        keys.put(
+        if (!userServiceKey.isBlank()) keys.put(
                 InternalService.USER,
                 userServiceKey.getBytes(StandardCharsets.UTF_8)
         );
 
-        keys.put(
+        if (!bookServiceKey.isBlank()) keys.put(
                 InternalService.BOOK,
                 bookServiceKey.getBytes(StandardCharsets.UTF_8)
         );

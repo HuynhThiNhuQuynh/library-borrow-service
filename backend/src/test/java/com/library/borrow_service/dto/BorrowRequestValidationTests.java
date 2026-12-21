@@ -160,9 +160,7 @@ class BorrowRequestValidationTests {
                 List.of(new BorrowItemRequest(1, 1))
         );
 
-        // Kiểm tra ràng buộc NotNull.
-        assertTrue(validator.validate(request).stream()
-                .anyMatch(v -> v.getPropertyPath()
-                        .toString().equals("borrowDays")));
+        // V2: null hợp lệ, Service tự lấy maxBorrowDays từ Admin.
+        assertTrue(validator.validate(request).isEmpty());
     }
 }

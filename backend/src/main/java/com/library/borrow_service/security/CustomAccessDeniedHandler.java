@@ -17,7 +17,7 @@
 
 package com.library.borrow_service.security;
 
-import com.library.borrow_service.dto.response.ErrorResponse;
+import com.library.borrow_service.dto.response.ApiResponse;
 import com.library.borrow_service.enums.ErrorCode;
 
 import jakarta.servlet.ServletException;
@@ -94,10 +94,10 @@ public class CustomAccessDeniedHandler
                 StandardCharsets.UTF_8.name()
         );
 
-        // Tạo Response lỗi chuẩn.
-        ErrorResponse errorResponse = new ErrorResponse(
-                errorCode.name(),
-                errorCode.getMessage()
+        // Tạo Response lỗi phân quyền theo cấu trúc chung.
+        ApiResponse<?> errorResponse = ApiResponse.failure(
+                errorCode,
+                null
         );
 
         // Chuyển đối tượng lỗi thành JSON

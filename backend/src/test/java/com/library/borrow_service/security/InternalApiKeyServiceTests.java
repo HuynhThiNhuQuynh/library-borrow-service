@@ -37,9 +37,6 @@ class InternalApiKeyServiceTests {
     private static final String ADMIN_KEY =
             "TEST_ONLY_ADMIN_SERVICE_KEY_1234567890";
 
-    private static final String JWT_SECRET =
-            "TEST_ONLY_JWT_SECRET_LIBHUB_1234567890";
-
     private InternalApiKeyService internalApiKeyService;
 
     /*
@@ -52,8 +49,7 @@ class InternalApiKeyServiceTests {
                 new InternalApiKeyService(
                         USER_KEY,
                         BOOK_KEY,
-                        ADMIN_KEY,
-                        JWT_SECRET
+                        ADMIN_KEY
                 );
     }
 
@@ -131,25 +127,17 @@ class InternalApiKeyServiceTests {
                 () -> new InternalApiKeyService(
                         USER_KEY,
                         USER_KEY,
-                        ADMIN_KEY,
-                        JWT_SECRET
+                        ADMIN_KEY
                 )
         );
     }
 
-    // KEY-07: Internal API Key trùng JWT Secret.
+    // Không yêu cầu khóa từ các service chưa có chiều gọi.
     @Test
-    void shouldRejectKeyMatchingJwtSecret() {
-
-        assertThrows(
-                IllegalStateException.class,
-                () -> new InternalApiKeyService(
-                        JWT_SECRET,
-                        BOOK_KEY,
-                        ADMIN_KEY,
-                        JWT_SECRET
-                )
-        );
+    void shouldAllowMissingOptionalIncomingKeys() {
+        var service = new InternalApiKeyService("", "", ADMIN_KEY);
+        assertEquals(InternalService.ADMIN, service.authenticate(ADMIN_KEY));
+        assertThrows(BusinessException.class, () -> service.authenticate(USER_KEY));
     }
 
     // KEY-08: Khóa không đạt độ dài tối thiểu.
@@ -161,8 +149,7 @@ class InternalApiKeyServiceTests {
                 () -> new InternalApiKeyService(
                         "short-key",
                         BOOK_KEY,
-                        ADMIN_KEY,
-                        JWT_SECRET
+                        ADMIN_KEY
                 )
         );
     }

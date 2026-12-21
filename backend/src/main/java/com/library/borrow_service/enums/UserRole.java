@@ -5,7 +5,7 @@
  *
  * VAI TRÒ:
  * - Định nghĩa các vai trò người dùng trong hệ thống.
- * - Chuẩn hóa dữ liệu Role nhận được từ JWT.
+ * - Chuẩn hóa dữ liệu Role nhận được từ phiên đã introspect.
  * - Hỗ trợ cơ chế phân quyền RBAC của Spring Security.
  *
  * LƯU Ý:

@@ -27,6 +27,11 @@
 package com.library.borrow_service.security;
 
 import com.library.borrow_service.exception.BusinessException;
+import com.library.borrow_service.dto.response.ApiResponse;
+import com.library.borrow_service.enums.ErrorCode;
+import org.springframework.http.MediaType;
+import tools.jackson.databind.ObjectMapper;
+import java.nio.charset.StandardCharsets;
 
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -63,6 +68,7 @@ public class JwtAuthenticationFilter
 
     // Thành phần xử lý lỗi xác thực HTTP 401.
     private final AuthenticationEntryPoint authenticationEntryPoint;
+    private final ObjectMapper objectMapper;
 
     /**
      * Constructor Injection.
@@ -73,10 +79,12 @@ public class JwtAuthenticationFilter
      */
     public JwtAuthenticationFilter(
             JwtService jwtService,
-            AuthenticationEntryPoint authenticationEntryPoint
+            AuthenticationEntryPoint authenticationEntryPoint,
+            ObjectMapper objectMapper
     ) {
         this.jwtService = jwtService;
         this.authenticationEntryPoint = authenticationEntryPoint;
+        this.objectMapper = objectMapper;
     }
 
     /**
@@ -187,18 +195,25 @@ public class JwtAuthenticationFilter
 
             // JwtService thực hiện:
             // - Xác thực chữ ký.
-            // - Kiểm tra thuật toán HS256.
+            // - Kiểm tra thuật toán RS256.
             // - Kiểm tra Issuer và Audience.
             // - Kiểm tra thời hạn.
-            // - Kiểm tra các Claims bắt buộc.
+            // - Kiểm tra các Claims bắt buộc và introspection phiên.
             authenticatedUser =
                     jwtService.validateAndExtract(token);
 
         } catch (BusinessException ex) {
-
-            // JWT không hợp lệ.
-            // Trả về HTTP 401 và dừng Request.
-            rejectRequest(request, response);
+            ErrorCode code = ex.getErrorCode();
+            if (code == ErrorCode.UNAUTHORIZED) {
+                rejectRequest(request, response);
+            } else {
+                // Không biến lỗi hạ tầng xác thực 503 thành JWT không hợp lệ 401.
+                SecurityContextHolder.clearContext();
+                response.setStatus(code.getHttpStatus().value());
+                response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+                response.setCharacterEncoding(StandardCharsets.UTF_8.name());
+                objectMapper.writeValue(response.getOutputStream(), ApiResponse.failure(code, null));
+            }
             return;
         }
 
@@ -210,11 +225,9 @@ public class JwtAuthenticationFilter
         // READER    -> ROLE_READER
         // LIBRARIAN -> ROLE_LIBRARIAN
         // ADMIN     -> ROLE_ADMIN
-        SimpleGrantedAuthority authority =
-                new SimpleGrantedAuthority(
-                        authenticatedUser.role()
-                                .getAuthority()
-                );
+        var authorities = authenticatedUser.roles().stream()
+                .map(role -> new SimpleGrantedAuthority(role.getAuthority()))
+                .toList();
 
         // ==========================================
         // 6. TẠO AUTHENTICATION
@@ -232,7 +245,7 @@ public class JwtAuthenticationFilter
                 new UsernamePasswordAuthenticationToken(
                         authenticatedUser,
                         null,
-                        List.of(authority)
+                        authorities
                 );
 
         // ==========================================

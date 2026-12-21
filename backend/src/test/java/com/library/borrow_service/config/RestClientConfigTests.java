@@ -42,7 +42,6 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 @SpringBootTest(properties = {
 
-        "jwt.secret=TEST_ONLY_JWT_SECRET_LIBHUB_1234567890",
 
         "internal-security.user-service-key="
                 + "TEST_ONLY_USER_SERVICE_KEY_1234567890",
@@ -75,7 +74,7 @@ import static org.junit.jupiter.api.Assertions.*;
         "external-services.admin.api-key="
                 + "TEST_ONLY_BORROW_TO_ADMIN_KEY_1234567890"
 })
-class RestClientConfigTests {
+class RestClientConfigTests extends com.library.borrow_service.security.JwtTestSupport {
 
     // Cấu hình được Spring Boot ánh xạ từ Properties.
     @Autowired

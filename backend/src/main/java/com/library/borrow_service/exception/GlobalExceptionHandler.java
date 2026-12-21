@@ -21,7 +21,7 @@
 
 package com.library.borrow_service.exception;
 
-import com.library.borrow_service.dto.response.ErrorResponse;
+import com.library.borrow_service.dto.response.ApiResponse;
 import com.library.borrow_service.enums.ErrorCode;
 
 import jakarta.validation.ConstraintViolationException;
@@ -50,8 +50,12 @@ import org.springframework.web.method.annotation.HandlerMethodValidationExceptio
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 import org.springframework.web.servlet.NoHandlerFoundException;
 
-import java.util.LinkedHashMap;
-import java.util.Map;
+import com.library.borrow_service.dto.response.ValidationError;
+import com.library.borrow_service.dto.response.ValidationErrorData;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
 
 // Áp dụng bộ xử lý ngoại lệ cho toàn bộ REST Controller.
 @RestControllerAdvice
@@ -66,139 +70,151 @@ public class GlobalExceptionHandler {
     // =====================================================
 
     /**
-     * Tiếp nhận BusinessException được ném ra từ Service.
-     *
-     * HTTP Status được xác định dựa trên ErrorCode,
-     * thay vì luôn trả về HTTP 500.
-     */
-    @ExceptionHandler(BusinessException.class)
-    public ResponseEntity<ErrorResponse> handleBusinessException(
-            BusinessException ex
-    ) {
-
+         * Xử lý ngoại lệ nghiệp vụ và trả về JSON
+         * theo cấu trúc chung của LibHub.
+         *
+         * @param ex Ngoại lệ nghiệp vụ phát sinh.
+         * @return HTTP Response tương ứng với ErrorCode.
+         */
+        @ExceptionHandler(BusinessException.class)
+        public ResponseEntity<ApiResponse<?>> handleBusinessException(
+                BusinessException ex
+        ) {
         ErrorCode errorCode = ex.getErrorCode();
 
-        // Ghi nhận mã lỗi, không ghi dữ liệu nhạy cảm.
         log.warn("Business error: {}", errorCode.name());
 
-        // Ghi nguyên nhân kỹ thuật của lỗi phía máy chủ.
-        if (errorCode.getHttpStatus().is5xxServerError()) {
-            log.error("Business service failure", ex);
-        }
+        // Không trả thông báo kỹ thuật của lỗi 5xx cho Client.
+        String message = ex.getMessage();
 
-        ErrorResponse response = new ErrorResponse(
-                errorCode.name(),
-                ex.getMessage()
-        );
+        if (errorCode.getHttpStatus().is5xxServerError()) {
+                log.error("Business service failure", ex);
+                message = errorCode.getMessage();
+        }
 
         return ResponseEntity
                 .status(errorCode.getHttpStatus())
-                .body(response);
-    }
-
+                .body(ApiResponse.failure(
+                        errorCode,
+                        message,
+                        null
+                ));
+        }
     // =====================================================
     // 2. XỬ LÝ LỖI VALIDATION CỦA REQUEST BODY
     // =====================================================
+        /**
+         * Xử lý lỗi Validation của Request Body.
+         *
+         * Thu thập tất cả lỗi thay vì chỉ giữ một lỗi
+         * trên mỗi trường dữ liệu.
+         */
+        @ExceptionHandler(MethodArgumentNotValidException.class)
+        public ResponseEntity<ApiResponse<?>> handleValidationException(
+                MethodArgumentNotValidException ex
+        ) {
+        List<ValidationError> errors = new ArrayList<>();
 
-    /**
-     * Được gọi khi Request DTO có @Valid nhưng dữ liệu
-     * vi phạm các annotation như NotNull, Positive, Size.
-     *
-     * Thu thập tên trường và thông báo lỗi tương ứng.
-     */
-    @ExceptionHandler(MethodArgumentNotValidException.class)
-    public ResponseEntity<ErrorResponse> handleValidationException(
-            MethodArgumentNotValidException ex
-    ) {
-
-        // LinkedHashMap giúp giữ thứ tự các lỗi được thêm vào.
-        Map<String, String> details = new LinkedHashMap<>();
-
-        // Thu thập lỗi của từng trường dữ liệu.
+        // Thu thập lỗi tại từng trường của Request DTO.
         ex.getBindingResult()
                 .getFieldErrors()
-                .forEach(fieldError -> details.putIfAbsent(
-                        fieldError.getField(),
-                        fieldError.getDefaultMessage()
+                .forEach(error -> errors.add(
+                        new ValidationError(
+                                error.getField(),
+                                normalizeValidationCode(error.getCode())
+                        )
                 ));
 
-        // Thu thập lỗi ở cấp đối tượng nếu có.
+        // Thu thập lỗi ở cấp đối tượng.
         ex.getBindingResult()
                 .getGlobalErrors()
-                .forEach(error -> details.putIfAbsent(
-                        error.getObjectName(),
-                        error.getDefaultMessage()
+                .forEach(error -> errors.add(
+                        new ValidationError(
+                                error.getObjectName(),
+                                normalizeValidationCode(error.getCode())
+                        )
                 ));
 
-        ErrorCode errorCode = ErrorCode.VALIDATION_ERROR;
-
-        ErrorResponse response = new ErrorResponse(
-                errorCode.name(),
-                errorCode.getMessage(),
-                details
-        );
-
-        return ResponseEntity
-                .status(errorCode.getHttpStatus())
-                .body(response);
-    }
-
-    // =====================================================
-    // 3. XỬ LÝ LỖI VALIDATION CỦA THAM SỐ
-    // =====================================================
-
-    /**
-     * Xử lý lỗi Bean Validation tại các phương thức
-     * hoặc tham số không thuộc Request Body.
-     */
-    @ExceptionHandler(ConstraintViolationException.class)
-    public ResponseEntity<ErrorResponse> handleConstraintViolation(
-            ConstraintViolationException ex
-    ) {
-
-        Map<String, String> details = new LinkedHashMap<>();
-
-        ex.getConstraintViolations().forEach(violation ->
-                details.putIfAbsent(
-                        violation.getPropertyPath().toString(),
-                        violation.getMessage()
-                )
-        );
-
-        ErrorCode errorCode = ErrorCode.VALIDATION_ERROR;
-
-        ErrorResponse response = new ErrorResponse(
-                errorCode.name(),
-                errorCode.getMessage(),
-                details
-        );
-
-        return ResponseEntity
-                .status(errorCode.getHttpStatus())
-                .body(response);
-    }
-
-    /**
-     * Xử lý Validation tham số trực tiếp tại Controller
-     * bằng cơ chế Method Validation của Spring MVC.
-     */
-    @ExceptionHandler(HandlerMethodValidationException.class)
-    public ResponseEntity<ErrorResponse> handleMethodValidation(
-            HandlerMethodValidationException ex
-    ) {
-
-        // Lỗi Validation giá trị trả về là lỗi Backend,
-        // không phải lỗi dữ liệu do Client cung cấp.
-        if (ex.isForReturnValue()) {
-            log.error("Controller return value validation failed", ex);
-
-            return buildResponse(
-                    ErrorCode.INTERNAL_SERVER_ERROR
-            );
+        return buildValidationResponse(errors);
         }
 
-        return buildResponse(ErrorCode.VALIDATION_ERROR);
-    }
+        /**
+         * Xử lý lỗi Bean Validation tại tham số
+         * hoặc phương thức.
+         */
+        @ExceptionHandler(ConstraintViolationException.class)
+        public ResponseEntity<ApiResponse<?>> handleConstraintViolation(
+                ConstraintViolationException ex
+        ) {
+        List<ValidationError> errors = new ArrayList<>();
+
+        ex.getConstraintViolations().forEach(violation -> {
+
+                // Lấy tên annotation, ví dụ Positive hoặc NotNull.
+                String constraintName = violation
+                        .getConstraintDescriptor()
+                        .getAnnotation()
+                        .annotationType()
+                        .getSimpleName();
+
+                errors.add(new ValidationError(
+                        violation.getPropertyPath().toString(),
+                        normalizeValidationCode(constraintName)
+                ));
+        });
+
+        return buildValidationResponse(errors);
+        }
+
+        /**
+         * Xử lý Validation tham số trực tiếp
+         * tại Spring MVC Controller.
+         */
+        @ExceptionHandler(HandlerMethodValidationException.class)
+        public ResponseEntity<ApiResponse<?>> handleMethodValidation(
+                HandlerMethodValidationException ex
+        ) {
+        // Lỗi giá trị trả về thuộc trách nhiệm Backend.
+        if (ex.isForReturnValue()) {
+                log.error("Controller return value validation failed", ex);
+
+                return buildResponse(
+                        ErrorCode.INTERNAL_SERVER_ERROR
+                );
+        }
+
+        List<ValidationError> errors = new ArrayList<>();
+
+        ex.getParameterValidationResults().forEach(result -> {
+
+                String parameterName = result
+                        .getMethodParameter()
+                        .getParameterName();
+
+                // Dùng tên dự phòng nếu không đọc được tên tham số.
+                final String field = parameterName != null
+                        ? parameterName
+                        : "arg" + result.getMethodParameter()
+                                        .getParameterIndex();
+
+                result.getResolvableErrors().forEach(error -> {
+
+                String[] codes = error.getCodes();
+
+                String code = codes != null && codes.length > 0
+                        ? codes[codes.length - 1]
+                        : null;
+
+                errors.add(new ValidationError(
+                        field,
+                        normalizeValidationCode(code)
+                ));
+                });
+        });
+
+        return buildValidationResponse(errors);
+        }
+
 
     // =====================================================
     // 4. XỬ LÝ JSON SAI ĐỊNH DẠNG
@@ -211,7 +227,7 @@ public class GlobalExceptionHandler {
      * - Request Body không thể chuyển đổi thành DTO.
      */
     @ExceptionHandler(HttpMessageNotReadableException.class)
-    public ResponseEntity<ErrorResponse> handleInvalidJson(
+    public ResponseEntity<ApiResponse<?>> handleInvalidJson(
             HttpMessageNotReadableException ex
     ) {
 
@@ -231,7 +247,7 @@ public class GlobalExceptionHandler {
             MethodArgumentTypeMismatchException.class,
             MissingServletRequestParameterException.class
     })
-    public ResponseEntity<ErrorResponse> handleInvalidParameter(
+    public ResponseEntity<ApiResponse<?>> handleInvalidParameter(
             Exception ex
     ) {
 
@@ -246,7 +262,7 @@ public class GlobalExceptionHandler {
             NoResourceFoundException.class,
             NoHandlerFoundException.class
     })
-    public ResponseEntity<ErrorResponse> handleResourceNotFound(
+    public ResponseEntity<ApiResponse<?>> handleResourceNotFound(
             Exception ex
     ) {
 
@@ -260,41 +276,33 @@ public class GlobalExceptionHandler {
     /**
      * Ví dụ: gửi DELETE đến API chỉ hỗ trợ GET.
      */
-    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
-    public ResponseEntity<ErrorResponse> handleMethodNotAllowed(
-            HttpRequestMethodNotSupportedException ex
-    ) {
-
+        @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+        public ResponseEntity<ApiResponse<?>> handleMethodNotAllowed(
+                HttpRequestMethodNotSupportedException ex
+        ) {
         ErrorCode errorCode = ErrorCode.METHOD_NOT_ALLOWED;
 
         return ResponseEntity
                 .status(errorCode.getHttpStatus())
                 .headers(ex.getHeaders())
-                .body(new ErrorResponse(
-                        errorCode.name(),
-                        errorCode.getMessage()
-                ));
-    }
+                .body(ApiResponse.failure(errorCode, null));
+        }
 
     // =====================================================
     // 8. XỬ LÝ CONTENT-TYPE KHÔNG HỢP LỆ
     // =====================================================
 
-    @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
-    public ResponseEntity<ErrorResponse> handleUnsupportedMediaType(
-            HttpMediaTypeNotSupportedException ex
-    ) {
-
+        @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+        public ResponseEntity<ApiResponse<?>> handleUnsupportedMediaType(
+                HttpMediaTypeNotSupportedException ex
+        ) {
         ErrorCode errorCode = ErrorCode.UNSUPPORTED_MEDIA_TYPE;
 
         return ResponseEntity
                 .status(errorCode.getHttpStatus())
                 .headers(ex.getHeaders())
-                .body(new ErrorResponse(
-                        errorCode.name(),
-                        errorCode.getMessage()
-                ));
-    }
+                .body(ApiResponse.failure(errorCode, null));
+        }
 
     // =====================================================
     // 9. XỬ LÝ XUNG ĐỘT DỮ LIỆU POSTGRESQL
@@ -310,7 +318,7 @@ public class GlobalExceptionHandler {
             DataIntegrityViolationException.class,
             OptimisticLockingFailureException.class
     })
-    public ResponseEntity<ErrorResponse> handleDataConflict(
+    public ResponseEntity<ApiResponse<?>> handleDataConflict(
             Exception ex
     ) {
 
@@ -324,7 +332,7 @@ public class GlobalExceptionHandler {
     // =====================================================
 
     @ExceptionHandler(DataAccessResourceFailureException.class)
-    public ResponseEntity<ErrorResponse> handleDatabaseUnavailable(
+    public ResponseEntity<ApiResponse<?>> handleDatabaseUnavailable(
             DataAccessResourceFailureException ex
     ) {
 
@@ -344,7 +352,7 @@ public class GlobalExceptionHandler {
      * hệ thống trả HTTP 500 với thông báo chung.
      */
     @ExceptionHandler(Exception.class)
-    public ResponseEntity<ErrorResponse> handleUnexpectedException(
+    public ResponseEntity<ApiResponse<?>> handleUnexpectedException(
             Exception ex
     ) {
 
@@ -360,23 +368,58 @@ public class GlobalExceptionHandler {
     // 12. PHƯƠNG THỨC DÙNG CHUNG
     // =====================================================
 
-    /**
-     * Tạo HTTP Response từ ErrorCode.
-     *
-     * Giúp tránh lặp lại quá trình khởi tạo ErrorResponse
-     * tại nhiều phương thức xử lý ngoại lệ.
-     */
-    private ResponseEntity<ErrorResponse> buildResponse(
-            ErrorCode errorCode
-    ) {
-
-        ErrorResponse response = new ErrorResponse(
-                errorCode.name(),
-                errorCode.getMessage()
-        );
-
+        /**
+         * Tạo HTTP Response lỗi thông thường.
+         *
+         * @param errorCode Mã lỗi cần trả về.
+         * @return JSON Response với data = null.
+         */
+        private ResponseEntity<ApiResponse<?>> buildResponse(
+                ErrorCode errorCode
+        ) {
         return ResponseEntity
                 .status(errorCode.getHttpStatus())
-                .body(response);
-    }
+                .body(ApiResponse.failure(errorCode, null));
+        }
+
+        /**
+         * Chuẩn hóa tên ràng buộc thành mã Validation.
+         *
+         * Ví dụ:
+         * - NotNull  -> NOT_NULL
+         * - NotEmpty -> NOT_EMPTY
+         * - Positive -> POSITIVE
+         * - Size     -> SIZE
+         *
+         * @param code Tên ràng buộc do Spring cung cấp.
+         * @return Mã lỗi đã được chuẩn hóa.
+         */
+        private String normalizeValidationCode(String code) {
+
+        if (code == null || code.isBlank()) {
+                return "INVALID";
+        }
+
+        return code
+                .replaceAll("([a-z0-9])([A-Z])", "$1_$2")
+                .toUpperCase(Locale.ROOT);
+        }
+
+        /**
+         * Đóng gói danh sách lỗi vào data.errors.
+         *
+         * @param errors Danh sách lỗi Validation.
+         * @return HTTP 400 với JSON Response thống nhất.
+         */
+        private ResponseEntity<ApiResponse<?>> buildValidationResponse(
+                List<ValidationError> errors
+        ) {
+        return ResponseEntity
+                .status(ErrorCode.VALIDATION_ERROR.getHttpStatus())
+                .body(ApiResponse.failure(
+                        ErrorCode.VALIDATION_ERROR,
+                        new ValidationErrorData(errors)
+                ));
+        }
+
 }

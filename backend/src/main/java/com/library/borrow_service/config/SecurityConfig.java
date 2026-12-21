@@ -29,6 +29,7 @@ import com.library.borrow_service.security.JwtAuthenticationFilter;
 import com.library.borrow_service.security.JwtService;
 
 import jakarta.servlet.DispatcherType;
+import tools.jackson.databind.ObjectMapper;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -84,7 +85,8 @@ public class SecurityConfig {
                     authenticationEntryPoint,
 
             CustomAccessDeniedHandler
-                    accessDeniedHandler
+                    accessDeniedHandler,
+            ObjectMapper objectMapper
 
     ) throws Exception {
 
@@ -95,7 +97,8 @@ public class SecurityConfig {
         JwtAuthenticationFilter jwtAuthenticationFilter =
                 new JwtAuthenticationFilter(
                         jwtService,
-                        authenticationEntryPoint
+                        authenticationEntryPoint,
+                        objectMapper
                 );
 
         InternalApiKeyFilter internalApiKeyFilter =
@@ -180,6 +183,14 @@ public class SecurityConfig {
                                 "/api/v1/internal/stats/borrows"
                         ).hasAuthority("SERVICE_ADMIN")
 
+                        // Đợt 4: chỉ Admin Service có quyền đọc tiền phạt đã quyết toán.
+                        .requestMatchers(
+                                HttpMethod.GET,
+                                "/api/v1/internal/borrows/fines",
+                                "/api/v1/internal/borrows/{id}/fine",
+                                "/api/v1/internal/stats/fines"
+                        ).hasAuthority("SERVICE_ADMIN")
+
                         // Từ chối API nội bộ chưa được cấp quyền.
                         .requestMatchers(
                                 "/api/v1/internal/**"
@@ -198,6 +209,8 @@ public class SecurityConfig {
                         // QUẢN LÝ DANH SÁCH PHIẾU
                         // --------------------------
 
+                        // Thủ thư và Quản trị viên được phép
+                        // xem danh sách toàn bộ phiếu mượn.
                         .requestMatchers(
                                 HttpMethod.GET,
                                 "/api/v1/borrows"
@@ -216,7 +229,32 @@ public class SecurityConfig {
                                 "ROLE_ADMIN"
                         )
 
+                        // --------------------------
+                        // UC-13: PHIẾU MƯỢN CÁ NHÂN
+                        // --------------------------
+
+                        // Độc giả xem danh sách phiếu mượn
+                        // và lịch sử mượn trả của bản thân.
+                        //
+                        // UserId phải được lấy từ JWT đã
+                        // xác thực và introspection tại tầng Controller/Service.
+                        // Không sử dụng UserId do Client cung cấp
+                        // để xác định chủ sở hữu của danh sách.
+                        //
+                        // Chỉ ROLE_READER được phép truy cập.
+                        // Librarian, Admin và các Service nội bộ
+                        // không được phép sử dụng Endpoint này.
+                        //
+                        // Phải khai báo trước /borrows/{id}
+                        // để tránh khớp nhầm "me" thành ID.
+                        .requestMatchers(
+                                HttpMethod.GET,
+                                "/api/v1/borrows/me"
+                        ).hasAuthority("ROLE_READER")
+
                         // Xem chi tiết phiếu mượn.
+                        // Thủ thư được xem phiếu của các độc giả.
+                        // Độc giả chỉ được xem phiếu của bản thân.
                         // Kiểm tra quyền sở hữu tại tầng nghiệp vụ.
                         .requestMatchers(
                                 HttpMethod.GET,
@@ -249,6 +287,15 @@ public class SecurityConfig {
                         // UC-13: LỊCH SỬ MƯỢN TRẢ
                         // --------------------------
 
+                        // Reader chỉ được xem lịch sử của mình.
+                        // Librarian và Admin được xem lịch sử
+                        // của các độc giả theo quyền quản lý.
+                        //
+                        // SERVICE_ADMIN được phép gọi nội bộ
+                        // bằng Internal API Key.
+                        //
+                        // Quyền sở hữu của Reader sẽ được
+                        // kiểm tra bổ sung tại tầng nghiệp vụ.
                         .requestMatchers(
                                 HttpMethod.GET,
                                 "/api/v1/users/{userId}/borrows"

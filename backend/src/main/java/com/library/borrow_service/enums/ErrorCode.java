@@ -9,6 +9,8 @@
  * - Cung cấp thông báo lỗi mặc định cho Client.
  * - Đảm bảo các Controller và Service sử dụng
  *   thống nhất mã lỗi trong toàn bộ hệ thống.
+ * - Chuẩn hóa các lỗi phát sinh khi giao tiếp
+ *   với các Service bên ngoài.
  *
  * LƯU Ý:
  * - Enum này không phải là Entity.
@@ -83,6 +85,20 @@ public enum ErrorCode {
             "Không tìm thấy sách"
     ),
 
+    // Không tìm thấy người dùng khi tra cứu thông tin
+    // tài khoản từ User & Wallet Service.
+    USER_NOT_FOUND(
+            HttpStatus.NOT_FOUND,
+            "Không tìm thấy người dùng"
+    ),
+
+    // Không tìm thấy khoản tiền cọc tương ứng với
+    // phiếu mượn khi thực hiện hoàn hoặc khấu trừ cọc.
+    WALLET_HOLD_NOT_FOUND(
+            HttpStatus.NOT_FOUND,
+            "Không tìm thấy khoản tiền cọc"
+    ),
+
     RESOURCE_NOT_FOUND(
             HttpStatus.NOT_FOUND,
             "Không tìm thấy tài nguyên yêu cầu"
@@ -105,6 +121,16 @@ public enum ErrorCode {
     INVALID_BORROW_STATUS(
             HttpStatus.CONFLICT,
             "Trạng thái phiếu không cho phép thực hiện thao tác"
+    ),
+
+    // Xung đột khi thực hiện giao dịch ví.
+    // Ví dụ:
+    // - Trạng thái khoản cọc không cho phép giao dịch.
+    // - Cùng Idempotency-Key nhưng khác dữ liệu Request.
+    // - Số tiền khấu trừ vượt quá khoản cọc đang giữ.
+    WALLET_TRANSACTION_CONFLICT(
+            HttpStatus.CONFLICT,
+            "Giao dịch ví xảy ra xung đột"
     ),
 
     DATA_CONFLICT(
@@ -146,18 +172,31 @@ public enum ErrorCode {
     // Thông báo mặc định được trả về Client.
     private final String message;
 
-    // Constructor khởi tạo thông tin cho mỗi phần tử Enum.
+    /**
+     * Constructor khởi tạo thông tin cho mỗi phần tử Enum.
+     *
+     * @param httpStatus HTTP Status tương ứng với mã lỗi.
+     * @param message Thông báo lỗi mặc định.
+     */
     ErrorCode(HttpStatus httpStatus, String message) {
         this.httpStatus = httpStatus;
         this.message = message;
     }
 
-    // Lấy HTTP Status để xây dựng HTTP Response.
+    /**
+     * Lấy HTTP Status để xây dựng HTTP Response.
+     *
+     * @return HTTP Status tương ứng với mã lỗi.
+     */
     public HttpStatus getHttpStatus() {
         return httpStatus;
     }
 
-    // Lấy nội dung thông báo lỗi mặc định.
+    /**
+     * Lấy nội dung thông báo lỗi mặc định.
+     *
+     * @return Nội dung thông báo lỗi.
+     */
     public String getMessage() {
         return message;
     }

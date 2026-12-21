@@ -36,9 +36,8 @@ public record CreateBorrowRequest(
         Integer userId,
 
         // Số ngày độc giả muốn mượn sách.
-        // Chỉ kiểm tra giá trị dương tại tầng DTO.
+        // Tùy chọn; null lấy maxBorrowDays từ gói. Nếu có, phải dương.
         // Giới hạn tối đa được lấy từ System Admin Service.
-        @NotNull(message = "So ngay muon khong duoc de trong")
         @Positive(message = "So ngay muon phai lon hon 0")
         Integer borrowDays,
 
@@ -56,6 +55,7 @@ public record CreateBorrowRequest(
         // NotNull: từng phần tử không được null.
         // Valid: kiểm tra bookId và quantity của từng phần tử.
         @NotEmpty(message = "Phai chon it nhat mot dau sach")
+        @Size(max = 100, message = "Toi da 100 dau sach")
         List<@NotNull @Valid BorrowItemRequest> items
 
 ) {

@@ -1,6 +1,8 @@
+/* FILE: BorrowDetail.java - Ánh xạ chi tiết sách và tình trạng trả. */
 package com.library.borrow_service.entity;
 
 import jakarta.persistence.*;
+import com.library.borrow_service.enums.ReturnCondition;
 
 import java.math.BigDecimal;
 
@@ -32,6 +34,16 @@ public class BorrowDetail {
     @Column(name = "UnitDepositPrice", nullable = false,
             precision = 12, scale = 2)
     private BigDecimal unitDepositPrice = BigDecimal.ZERO;
+
+    @Column(name = "BookTitleSnapshot", length = 500)
+    private String bookTitleSnapshot;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "ReturnCondition", length = 20)
+    private ReturnCondition returnCondition;
+
+    @Column(name = "DamageFee", precision = 12, scale = 2)
+    private BigDecimal damageFee;
 
     public BorrowDetail() {
     }
@@ -84,4 +96,13 @@ public class BorrowDetail {
     public void setUnitDepositPrice(BigDecimal unitDepositPrice) {
         this.unitDepositPrice = unitDepositPrice;
     }
+    public String getBookTitleSnapshot() { return bookTitleSnapshot; }
+    public void setBookTitleSnapshot(String bookTitleSnapshot) { this.bookTitleSnapshot = bookTitleSnapshot; }
+
+    public ReturnCondition getReturnCondition() { return returnCondition; }
+    public void setReturnCondition(ReturnCondition returnCondition) { this.returnCondition = returnCondition; }
+
+    public BigDecimal getDamageFee() { return damageFee; }
+    public void setDamageFee(BigDecimal damageFee) { this.damageFee = damageFee; }
+
 }

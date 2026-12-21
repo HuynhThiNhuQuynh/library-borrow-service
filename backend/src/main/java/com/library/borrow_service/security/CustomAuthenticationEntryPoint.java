@@ -17,7 +17,7 @@
 
 package com.library.borrow_service.security;
 
-import com.library.borrow_service.dto.response.ErrorResponse;
+import com.library.borrow_service.dto.response.ApiResponse;
 import com.library.borrow_service.enums.ErrorCode;
 
 import jakarta.servlet.ServletException;
@@ -105,10 +105,10 @@ public class CustomAuthenticationEntryPoint
                 "Bearer"
         );
 
-        // Tạo Response lỗi chuẩn.
-        ErrorResponse errorResponse = new ErrorResponse(
-                errorCode.name(),
-                errorCode.getMessage()
+        // Tạo Response lỗi xác thực theo cấu trúc chung.
+        ApiResponse<?> errorResponse = ApiResponse.failure(
+                errorCode,
+                null
         );
 
         // Chuyển ErrorResponse thành JSON
